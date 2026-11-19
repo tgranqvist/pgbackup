@@ -1,16 +1,17 @@
 services:
   postgres:
-    image: postgres:17.9-alpine3.23
+    image: postgres:18.3-alpine3.23
     environment:
       TZ: Europe/Helsinki
       PGTZ: Europe/Helsinki
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: testing
+      POSTGRES_USER: testing
+      POSTGRES_PASSWORD: "12345678"
     volumes:
       - pgdata:/var/lib/postgresql
       - ./01-example.sql:/docker-entrypoint-initdb.d/01-example.sql
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "${POSTGRES_USER}"]
+      test: ["CMD", "pg_isready", "-U", "testing"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -22,16 +23,16 @@ services:
       - "5050:8080"
 
   backup:
-    image: ghcr.io/tgranqvist/pgbackup:v2.1.0
+    build: ../backup
     environment:
       TZ: Europe/Helsinki
       PGBAK_DB_HOST: postgres
-      PGBAK_DB_USER: ${POSTGRES_USER}
-      PGBAK_DB_PASSWORD: ${POSTGRES_PASSWORD}
+      PGBAK_DB_USER: testing
+      PGBAK_DB_PASSWORD: "12345678"
       PGBAK_DB_NAME: testing
-      PGBAK_CRON_SCHEDULE: "* * * * *"
+      PGBAK_CRON_SCHEDULE: "*/2 * * * *"
       PGBAK_AGE_RECIPIENT: ${AGE_RECIPIENT}
-      HEALTHCHECK_URL: ${HEALTHCHECK_URL}
+      HEALTHCHECK_URL: ${HEALTHCHECK_URL:-}
     volumes:
       - ./output:/backups
       - ./begin.sh:/hooks/pre/begin.sh:ro
