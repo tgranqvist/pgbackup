@@ -32,8 +32,9 @@ RUN curl -fsSLO "$SUPERCRONIC_URL" \
 COPY logging.sh /usr/local/bin/lib/logging.sh
 COPY backup.sh healthcheck.sh entrypoint.sh /usr/local/bin/
 
-RUN chmod +x /usr/local/bin/backup.sh
-RUN chmod +x /usr/local/bin/healthcheck.sh
+RUN chmod +x /usr/local/bin/backup.sh \
+ /usr/local/bin/healthcheck.sh \
+ /usr/local/bin/entrypoint.sh
 
 USER pgbak
 WORKDIR /home/pgbak
