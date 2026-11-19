@@ -11,6 +11,13 @@ require_env() {
   fi
 }
 
+pgpass_field() {
+  local field="$1"
+  field="${field//\\/\\\\}"
+  field="${field//:/\\:}"
+  printf '%s' "$field"
+}
+
 log "===# Backup container starting #==="
 
 require_env PGBAK_AGE_RECIPIENT
@@ -19,8 +26,6 @@ require_env PGBAK_DB_PASSWORD
 require_env PGBAK_DB_NAME
 
 cron_schedule="${PGBAK_CRON_SCHEDULE:-0 */6 * * *}"
-db_user="${PGBAK_DB_USER:-postgres}"
-db_port="${PGBAK_DB_PORT:-5432}"
 
 if [[ ! -d /backups ]]; then
   err "Output directory missing, exiting"
@@ -32,17 +37,23 @@ if [[ ! -f /etc/crontab ]]; then
   printf '%s %s\n' "${cron_schedule}" "/usr/local/bin/backup.sh" > /home/pgbak/crontab
 fi
 
-# Set these in the container for pg_dump to use
-export PGHOST="${PGBAK_DB_HOST}"
-export PGPORT="${db_port}"
-export PGUSER="${db_user}"
-export PGPASSWORD="${PGBAK_DB_PASSWORD}"
-export PGDATABASE="${PGBAK_DB_NAME}"
+touch /home/pgbak/.pgpass
+chmod 600 /home/pgbak/.pgpass
+printf '%s:%s:%s:%s:%s\n' \
+  "$(pgpass_field "$PGBAK_DB_HOST")" \
+  "$(pgpass_field "${PGBAK_DB_PORT:-5432}")" \
+  "$(pgpass_field "$PGBAK_DB_NAME")" \
+  "$(pgpass_field "${PGBAK_DB_USER:-postgres}")" \
+  "$(pgpass_field "$PGBAK_DB_PASSWORD")" > /home/pgbak/.pgpass
+
+printf '[pgbackup]\nhost=%s\nport=%s\ndbname=%s\nuser=%s\npassfile=%s' \
+  "${PGBAK_DB_HOST}" "${PGBAK_DB_PORT:-5432}" "${PGBAK_DB_NAME}" \
+  "${PGBAK_DB_USER:-postgres}" "/home/pgbak/.pgpass" > /home/pgbak/.pg_service.conf
 
 log "Output location mounted"
 log "Schedule: ${cron_schedule}"
 log "PostgreSQL client version: $(pg_dump --version | awk '{print $3}')"
-log "PostgreSQL server version: $(psql -Atc "SHOW server_version;")"
+log "PostgreSQL server version: $(psql --no-password --dbname='service=pgbackup' -Atc 'SHOW server_version;')"
 log "AGE recipient: ${PGBAK_AGE_RECIPIENT:0:16}"
 
 exec /usr/local/bin/supercronic -split-logs /home/pgbak/crontab

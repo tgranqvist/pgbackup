@@ -20,7 +20,7 @@ tmp_file="${tmp_dir}/${filename}"
 
 trap "rm -rf $tmp_dir" EXIT
 
-if  pg_dump | zstd | age -r "${PGBAK_AGE_RECIPIENT}" > "$tmp_file"
+if  pg_dump --no-password --dbname='service=pgbackup' | zstd | age -r "${PGBAK_AGE_RECIPIENT}" > "$tmp_file"
 then
   mv "$tmp_file" "/backups/$filename"
   run_hooks /hooks/post
